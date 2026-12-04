@@ -1,34 +1,19 @@
 ## @package dlnt_GUI
 # @brief Graphical User Interface for the Direct-Line Network Tool
 #
-# This class provides a graphical interface for the Direct Line Network Tool (DLNT),
+# This module provides the wxPython graphical interface for the Direct-Line Network Tool (DLNT),
 # allowing users to interactively:
-# - Load and zone data from Visum model
-# - Set calculation parameters
-# - Execute network calculations
-# - Export results
-#
-# The GUI consists of:
-# - Main window with toolbar and status bar
-# - Configuration panels for input parameters
-# - Progress indicators for long-running calculations
-# - Result visualization area
-# - Export options dialog
-#
-# Usage example:
-# @code
-# app = wx.App()
-# frame = dlnt_GUI(None, title="Direct Line Network Tool")
-# frame.Show()
-# app.MainLoop()
-# @endcode
+# - Import zone data from a PTV Visum model
+# - Configure zone attributes and CFL calculation parameters
+# - Execute direct-line network calculations
+# - Export matrices and link networks back into PTV Visum
+# - Browse user and code documentation in a multilingual help popup
 #
 # @author MaS
 # @date 2022
 #
-# @note This GUI is implemented using wxPython framework.
-# see DirectLineNetworkCalculator for the underlying calculation.
-# Not all methods of the calculator class are available in the GUI.
+# @note This GUI is implemented using the wxPython framework.
+# See DirectLineNetworkCalculator for the underlying calculation logic.
 
 
 import sys
@@ -46,7 +31,7 @@ import logging
 import warnings
 
 import cfl_directlinenetwork_tool as dlnt
-from language_management import Translator
+from localisation.language_management import Translator
 
 
 def _configure_file_logging(visum=None) -> Path:
@@ -66,7 +51,7 @@ def _configure_file_logging(visum=None) -> Path:
         except Exception:
             pass
 
-    logger_format = logging.Formatter("%(asctime)s %(levelname)s: %(message)s", datefmt="%d.%m.%Y %I:%M:%S %p")
+    logger_format = logging.Formatter("%(asctime)s [%(levelname)-7s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
     file_handler = logging.FileHandler(path_logfile, mode="w", encoding="utf-8")
     file_handler.setFormatter(logger_format)
     root_logger.addHandler(file_handler)
@@ -101,6 +86,21 @@ _UI_DANGER_BDR  = wx.Colour(254, 202, 202)  # #fecaca
 _UI_DANGER_HOV  = wx.Colour(254, 242, 242)  # #fef2f2
 _UI_DISABLED_BG = wx.Colour(248, 250, 252)  # #f8fafc
 _UI_DISABLED_FG = wx.Colour(148, 163, 184)  # #94a3b8
+
+_WX_APP_REF = None
+
+
+def _ensure_wx_app():
+    """Restore wxPython's global wx.App reference if a Visum COM call (e.g. IO.LoadNet) cleared it."""
+    global _WX_APP_REF
+    app = wx.GetApp()
+    if app is not None:
+        _WX_APP_REF = app
+    elif _WX_APP_REF is not None:
+        try:
+            wx.App.SetInstance(_WX_APP_REF)
+        except Exception:
+            pass
 
 
 class _FlatButton(wx.Panel):
@@ -170,6 +170,7 @@ class _FlatButton(wx.Panel):
 
     def _on_down(self, _evt):
         if self._enabled:
+            self.SetFocus()
             self._pressed = True
             self.Refresh()
 
@@ -182,6 +183,7 @@ class _FlatButton(wx.Panel):
             self.GetEventHandler().ProcessEvent(evt)
 
     def _on_paint(self, _evt):
+        _ensure_wx_app()
         dc = wx.AutoBufferedPaintDC(self)
         try:
             w, h = self.GetClientSize()
@@ -226,15 +228,19 @@ class _FlatProgressBar(wx.Panel):
         self.Refresh()
 
     def _on_paint(self, _evt):
-        dc = wx.AutoBufferedPaintDC(self)
-        w, h = self.GetClientSize()
-        dc.SetBackground(wx.Brush(_UI_BORDER_SOFT))
-        dc.Clear()
-        if self._value > 0:
-            fill_w = int(round(w * (self._value / 100.0)))
-            dc.SetPen(wx.TRANSPARENT_PEN)
-            dc.SetBrush(wx.Brush(_UI_BLUE))
-            dc.DrawRectangle(0, 0, fill_w, h)
+        _ensure_wx_app()
+        try:
+            dc = wx.AutoBufferedPaintDC(self)
+            w, h = self.GetClientSize()
+            dc.SetBackground(wx.Brush(_UI_BORDER_SOFT))
+            dc.Clear()
+            if self._value > 0:
+                fill_w = int(round(w * (self._value / 100.0)))
+                dc.SetPen(wx.TRANSPARENT_PEN)
+                dc.SetBrush(wx.Brush(_UI_BLUE))
+                dc.DrawRectangle(0, 0, fill_w, h)
+        except Exception:
+            pass
 
 
 class _SegmentedToggle(wx.Panel):
@@ -245,15 +251,32 @@ class _SegmentedToggle(wx.Panel):
         self._options = list(options)
         self._selected = selected_key
         self._hover_idx = -1
+        self._enabled = True
         self._on_change = on_change
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.SetMinSize((190, height))
-        self.SetCursor(wx.Cursor(wx.CURSOR_HAND))
+        self._cursor_hand = wx.Cursor(wx.CURSOR_HAND)
+        self._cursor_arrow = wx.Cursor(wx.CURSOR_ARROW)
+        self.SetCursor(self._cursor_hand)
 
         self.Bind(wx.EVT_PAINT, self._on_paint)
         self.Bind(wx.EVT_LEFT_DOWN, self._on_click)
         self.Bind(wx.EVT_MOTION, self._on_motion)
         self.Bind(wx.EVT_LEAVE_WINDOW, self._on_leave)
+
+    def Enable(self, enable: bool = True):
+        """Enable or disable the segmented toggle and update its visual state."""
+        new_state = bool(enable)
+        self._enabled = new_state
+        if not self._enabled:
+            self._hover_idx = -1
+        try:
+            self.SetCursor(self._cursor_hand if self._enabled else self._cursor_arrow)
+        except Exception:
+            pass
+        super().Enable(self._enabled)
+        self.Refresh()
+        return True
 
     def set_selected(self, key: str):
         if key != self._selected:
@@ -267,6 +290,8 @@ class _SegmentedToggle(wx.Panel):
         return max(0, min(n - 1, idx))
 
     def _on_motion(self, evt):
+        if not self._enabled:
+            return
         idx = self._hit_index(evt.GetX())
         if idx != self._hover_idx:
             self._hover_idx = idx
@@ -278,7 +303,10 @@ class _SegmentedToggle(wx.Panel):
             self.Refresh()
 
     def _on_click(self, evt):
+        if not self._enabled:
+            return
         try:
+            self.SetFocus()
             idx = self._hit_index(evt.GetX())
             key = self._options[idx][0]
             if key != self._selected:
@@ -290,15 +318,18 @@ class _SegmentedToggle(wx.Panel):
             logging.exception("Error handling segmented toggle click")
 
     def _on_paint(self, _evt):
+        _ensure_wx_app()
         try:
             dc = wx.AutoBufferedPaintDC(self)
             w, h = self.GetClientSize()
-            dc.SetBackground(wx.Brush(_UI_CARD))
+            dc.SetBackground(wx.Brush(self.GetParent().GetBackgroundColour()))
             dc.Clear()
 
             # Outer pill track
-            dc.SetPen(wx.Pen(_UI_BORDER, 1))
-            dc.SetBrush(wx.Brush(_UI_BG))
+            track_border = _UI_BORDER if self._enabled else _UI_BORDER_SOFT
+            track_bg = _UI_BG if self._enabled else _UI_DISABLED_BG
+            dc.SetPen(wx.Pen(track_border, 1))
+            dc.SetBrush(wx.Brush(track_bg))
             dc.DrawRoundedRectangle(0, 0, w, h, 8)
 
             n = max(1, len(self._options))
@@ -311,7 +342,17 @@ class _SegmentedToggle(wx.Panel):
                 sx = int(round(pad + i * seg_w))
                 sw = int(round(pad + (i + 1) * seg_w)) - sx
                 is_sel = (key == self._selected)
-                if is_sel:
+                if not self._enabled:
+                    if is_sel:
+                        dc.SetPen(wx.TRANSPARENT_PEN)
+                        dc.SetBrush(wx.Brush(_UI_BORDER_SOFT))
+                        dc.DrawRoundedRectangle(sx, pad, sw, h - 2 * pad, 6)
+                        dc.SetFont(font_active)
+                        dc.SetTextForeground(_UI_MUTED)
+                    else:
+                        dc.SetFont(font_normal)
+                        dc.SetTextForeground(_UI_DISABLED_FG)
+                elif is_sel:
                     dc.SetPen(wx.TRANSPARENT_PEN)
                     dc.SetBrush(wx.Brush(_UI_BLUE))
                     dc.DrawRoundedRectangle(sx, pad, sw, h - 2 * pad, 6)
@@ -328,6 +369,28 @@ class _SegmentedToggle(wx.Panel):
                 dc.DrawText(label, sx + (sw - tw) // 2, (h - th) // 2)
         except Exception:
             logging.exception("Error painting segmented toggle")
+
+
+def _max_translated_text_width(window: wx.Window, font: wx.Font, keys: list[str], translator) -> int:
+    """Measure the widest translated string across all languages for the given keys."""
+    dc = wx.ClientDC(window)
+    dc.SetFont(font)
+    max_w = 0
+    all_langs = getattr(translator, "translations", {}) or {}
+    if all_langs:
+        for lang_dict in all_langs.values():
+            for key in keys:
+                text = str(lang_dict.get(key, "") or "")
+                for line in text.splitlines() or [""]:
+                    if line:
+                        max_w = max(max_w, dc.GetTextExtent(line)[0])
+    else:
+        for key in keys:
+            text = str(translator.translate(key) or "")
+            for line in text.splitlines() or [""]:
+                if line:
+                    max_w = max(max_w, dc.GetTextExtent(line)[0])
+    return max_w
 
 
 def _make_card(parent, title: str):
@@ -427,6 +490,7 @@ class _CenteredBoolRenderer(wx.grid.GridCellRenderer):
     """Draws a crisp, pixel-perfect centered checkbox inside column 0."""
 
     def Draw(self, grid, attr, dc, rect, row, col, isSelected):
+        _ensure_wx_app()
         try:
             bg = grid.GetSelectionBackground() if isSelected else attr.GetBackgroundColour()
             dc.SetPen(wx.TRANSPARENT_PEN)
@@ -480,9 +544,10 @@ def get_attr_zones(Visum):
 #  handles user interactions, and connects the UI with the underlying logic.
 class DirectLineNetworkToolFrame(wx.Frame):
     ## Initializes the main application window.
-    #  @param translator The translator object to handle language localization.
+    #  @param translator The translator object to handle language localisation.
     def __init__(self, translator):
         super().__init__(parent=None, style=wx.DEFAULT_FRAME_STYLE | wx.STAY_ON_TOP)
+        _ensure_wx_app()
 
         self.translator = translator # Pointer to translator
 
@@ -581,6 +646,23 @@ class DirectLineNetworkToolFrame(wx.Frame):
             self.panel, "Tools"
         )
         _lang_opts = [("en", "English"), ("de", "Deutsch")]
+        side_btn_font = wx.Font(9, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
+        side_w = max(
+            190,
+            _max_translated_text_width(
+                self.side_panel,
+                side_btn_font,
+                [
+                    'menu_reset_calculations',
+                    'menu_set_defaults',
+                    'menu_info',
+                    'toolbar_filter_inserted_links',
+                    'toolbar_delete_inserted_links',
+                ],
+                self.translator,
+            ) + 28,
+        )
+
         self.lang_toggle = _SegmentedToggle(
             self.side_panel,
             _lang_opts,
@@ -588,6 +670,7 @@ class DirectLineNetworkToolFrame(wx.Frame):
             on_change=self.set_language,
             height=34,
         )
+        self.lang_toggle.SetMinSize((side_w, 34))
         side_sizer.Add(self.lang_toggle, 0, wx.EXPAND | wx.BOTTOM, 12)
 
         self.btn_side_reset = _FlatButton(self.side_panel, self.translator.translate('menu_reset_calculations'), height=36)
@@ -598,8 +681,11 @@ class DirectLineNetworkToolFrame(wx.Frame):
 
         for btn in (self.btn_side_reset,
                     self.btn_side_defaults, self.btn_side_info, self.btn_side_filter, self.btn_side_delete):
-            btn.SetMinSize((190, 36))
+            btn.SetMinSize((side_w, 36))
             side_sizer.Add(btn, 0, wx.EXPAND | wx.BOTTOM, 8)
+
+        side_wrap.SetMinSize((side_w + 30, -1))
+        side_wrap.SetMaxSize((side_w + 30, -1))
 
         side_sizer.AddStretchSpacer()
 
@@ -618,6 +704,9 @@ class DirectLineNetworkToolFrame(wx.Frame):
 
     ## Binds event handlers to UI elements.
     # Sets up all event bindings for menu items, toolbar buttons, and other UI elements.
+    ## Binds event handlers to UI elements in the main tab.
+    #  Sets up all event bindings for buttons and combo boxes in the main tab,
+    #  connecting them to the appropriate event handlers in the parent frame.
     def __bind_events__(self):
         # Event Handler
         # bind the menu event to an event handler, share QuitBtn event
@@ -629,6 +718,9 @@ class DirectLineNetworkToolFrame(wx.Frame):
         self.btn_side_info.Bind(wx.EVT_BUTTON, self.event_info)
         self.btn_side_filter.Bind(wx.EVT_BUTTON, self.event_filter)
         self.btn_side_delete.Bind(wx.EVT_BUTTON, self.event_delete_links)
+
+        self.panel.Bind(wx.EVT_LEFT_DOWN, lambda evt: (self.tabMain.commit_grid_edits(), evt.Skip()))
+        self.side_panel.Bind(wx.EVT_LEFT_DOWN, lambda evt: (self.tabMain.commit_grid_edits(), evt.Skip()))
 
 
     ## Sets the values and ranges for the CFL buttons.
@@ -643,6 +735,8 @@ class DirectLineNetworkToolFrame(wx.Frame):
 
     ## Switches the UI language immediately without a popup dialog.
     def set_language(self, selected_language: str):
+        if getattr(self, "tabMain", None) is not None:
+            self.tabMain.commit_grid_edits()
         if selected_language != self.translator.get_selected_language():
             self.translator.update_selected_language(selected_language)
             self.refresh_gui_text()
@@ -655,6 +749,8 @@ class DirectLineNetworkToolFrame(wx.Frame):
     #  @param event The event object (optional).
     def event_set_default(self, event=None):
         # functional, may need to add default attribute values for CFL
+        if getattr(self, "tabMain", None) is not None:
+            self.tabMain.commit_grid_edits()
 
         self.buttons_value_k_neighbor_cfl['cfl_0'].SetValue(self.default_k_neighbor) # Reverted to 'cfl_0'
         self.buttons_value_k_neighbor_cfl['cfl_1'].SetValue(self.default_k_neighbor)
@@ -712,12 +808,9 @@ class DirectLineNetworkToolFrame(wx.Frame):
             logging.warning("Handling of file type is not implemented")
         self.SetStatusText(self.translator.translate('status_attribute_applied_reimport_reset'))
 
-    ## Event handler for the calculate button.
-    #  Updates the parameters from the UI, performs the main calculation,
-    #  and updates the status bar to indicate completion.
-    #  @param event The event object.
     def set_progress(self, current: int, total: int, message: str = ""):
         """Update the full-width progress bar and status bar without re-entering Visum's UI loop."""
+        _ensure_wx_app()
         gauge = getattr(self, "progress_bar", None)
         if gauge is not None:
             total = max(1, int(total))
@@ -731,6 +824,10 @@ class DirectLineNetworkToolFrame(wx.Frame):
             sb.Refresh()
             sb.Update()
 
+    ## Event handler for the calculate button.
+    #  Updates the parameters from the UI, performs the main calculation,
+    #  and updates the status bar to indicate completion.
+    #  @param event The event object.
     def event_calculate(self, event):
 
         if self.dln_calculator is None:
@@ -740,7 +837,7 @@ class DirectLineNetworkToolFrame(wx.Frame):
 
         wx.BeginBusyCursor()
         try:
-            self.update_param_cfl()
+            self.update_param_cfl(log_settings=True)
             self.set_progress(0, 1, "Calculating...")
             self.dln_calculator.calculate_main(
                 on_progress=lambda cur, tot, label: self.set_progress(
@@ -793,7 +890,7 @@ class DirectLineNetworkToolFrame(wx.Frame):
         wx.BeginBusyCursor()
         try:
             if self.visum is not None:
-                logging.info("Importing zone data from Visum...")
+                logging.info("=== Data Import ===")
                 self.dln_calculator = dlnt.DirectLineNetworkCalculator(
                     self.visum,
                     attr_cfl=self.attr_cfl,
@@ -828,7 +925,6 @@ class DirectLineNetworkToolFrame(wx.Frame):
     #  @param event The event object.
     def event_info(self, event):
         doc_base = _SCRIPT_DIR
-        logging.info(doc_base)
         HelpPopUp(self, self.translator, doc_base)
 
     ## Event handler for resetting calculations.
@@ -852,11 +948,15 @@ class DirectLineNetworkToolFrame(wx.Frame):
         try:
             self.update_param_cfl()
             overwrite = bool(self.tabMain.cb_overwrite_matrix.GetValue())
+            logging.info("=== Export All (matrices + network, overwrite=%s) ===", overwrite)
             self.set_progress(1, 3, "Exporting matrices...")
-            self.dln_calculator.export_matrix(overwrite_existing=overwrite)
+            self.dln_calculator.export_matrix(overwrite_existing=overwrite, log_header=False)
+            _ensure_wx_app()
             self.set_progress(2, 3, "Exporting link network...")
             self.dln_calculator.export_net(links_additive=True)
+            _ensure_wx_app()
             self.dln_calculator.delete_unused_nodes()
+            _ensure_wx_app()
             self.tabMain.mark_exported()
             self.set_progress(3, 3, self.translator.translate('status_combined_results_imported'))
         except Exception as exc:
@@ -890,10 +990,12 @@ class DirectLineNetworkToolFrame(wx.Frame):
         try:
             overwrite = bool(self.tabMain.cb_overwrite_matrix.GetValue())
             total = len(selected)
+            logging.info("=== Matrix Export (%d matrices, overwrite=%s) ===", total, overwrite)
             for idx, cfl_level in enumerate(selected, start=1):
                 lbl = self.button_cfl_active[cfl_level].Label
                 self.set_progress(idx - 1, total, f"Exporting matrix {lbl} ({idx}/{total})...")
-                self.dln_calculator.export_matrix(list_cfl=[cfl_level], overwrite_existing=overwrite)
+                self.dln_calculator.export_matrix(list_cfl=[cfl_level], overwrite_existing=overwrite, log_header=False)
+                _ensure_wx_app()
                 self.set_progress(idx, total, f"Exported matrix {lbl} ({idx}/{total})")
             names = ", ".join(self.button_cfl_active[c].Label for c in selected)
             self.set_progress(total, total, f"{names}: {self.translator.translate('status_matrix_loaded_into_visum')}")
@@ -927,10 +1029,13 @@ class DirectLineNetworkToolFrame(wx.Frame):
             return
         wx.BeginBusyCursor()
         try:
+            logging.info("=== Network Export (%d CFLs) ===", len(selected))
             self.set_progress(1, 3, "Exporting link network...")
             self.dln_calculator.export_net(links_additive=True, list_cfl=selected)
+            _ensure_wx_app()
             self.set_progress(2, 3, "Cleaning unused nodes...")
             self.dln_calculator.delete_unused_nodes()
+            _ensure_wx_app()
             names = ", ".join(self.button_cfl_active[c].Label for c in selected)
             self.tabMain.mark_exported(selected)
             self.set_progress(3, 3, f"{names}: {self.translator.translate('status_net_exported_imported')}")
@@ -956,6 +1061,7 @@ class DirectLineNetworkToolFrame(wx.Frame):
     def event_filter(self, event):
         if self.dln_calculator is not None:
             self.dln_calculator.filter_links_cfl()
+            _ensure_wx_app()
 
     ## Event handler for deleting links.
     #  Deletes all links created by the calculator and removes any unused nodes.
@@ -963,15 +1069,19 @@ class DirectLineNetworkToolFrame(wx.Frame):
     def event_delete_links(self, event):
         if self.dln_calculator is not None:
             self.dln_calculator.delete_added_links()
+            _ensure_wx_app()
             self.dln_calculator.delete_unused_nodes()
+            _ensure_wx_app()
 
     ## Updates the calculator parameters from the UI.
     #  Collects the current values from the UI controls and updates the calculator's parameters,
     #  including CFL levels, supplier counts, neighbor counts, and distance formula. Also logs the current settings.
-    def update_param_cfl(self):
+    def update_param_cfl(self, log_settings: bool = False):
+        if getattr(self, "tabMain", None) is not None:
+            self.tabMain.commit_grid_edits()
         if self.dln_calculator is not None:
             # Use stable, language-independent keys ('cfl_0', 'cfl_1', etc.) for internal logic
-            active_cfls = {cfl_level for cfl_level, item in self.button_cfl_active.items() if item.Value > 0}
+            active_cfls = sorted(cfl_level for cfl_level, item in self.button_cfl_active.items() if item.Value > 0)
             dict_num_suppliers = {cfl_level: self.buttons_value_n_supplier[cfl_level].Value for cfl_level in active_cfls}
             dict_max_neighbor = {cfl_level: self.buttons_value_k_neighbor_cfl[cfl_level].Value for cfl_level in active_cfls}
             dict_cfl_values = {cfl_level: self.buttons_cfl_value[cfl_level].Value for cfl_level in active_cfls}
@@ -984,14 +1094,14 @@ class DirectLineNetworkToolFrame(wx.Frame):
             # Update/Assign labels for user-friendly export names
             self.dln_calculator.update_label_cfl()
 
-            logging.info("Current Settings \n" +
-                         f'zones: Attr. Centrality: {self.dln_calculator.attr_central_level}' + "\n" +
-                         f'Attr is Origin: {self.dln_calculator.attr_is_from_zone}' + "\n" +
-                         f'Attr is Destination: {self.dln_calculator.attr_is_to_zone}' + "\n" +
-                         f'Distance calculation: {self.dln_calculator.formula_dist}' + "\n" +
-                         f'CFL: {self.dln_calculator.cfl}' + "\n" +
-                         f'Neighbourhood level per CFL: {self.dln_calculator.deg_neighbourhood_cfl}' + "\n" +
-                         f'Number of Suppliers per CFL: {self.dln_calculator.num_suppliers_cfl}')
+            if log_settings:
+                logging.info(
+                    "Settings: centrality=%s | origin=%s | destination=%s | dist=%s",
+                    self.dln_calculator.attr_central_level,
+                    self.dln_calculator.attr_is_from_zone,
+                    self.dln_calculator.attr_is_to_zone,
+                    self.dln_calculator.formula_dist,
+                )
 
 
     ## Updates all text elements in the GUI to the current language.
@@ -1029,7 +1139,7 @@ class DirectLineNetworkToolFrame(wx.Frame):
 class MainTab(wx.Panel):
     ## Initializes the main tab panel.
     #  @param parent The parent window that contains this panel.
-    #  @param translator The translator object to handle language localization.
+    #  @param translator The translator object to handle language localisation.
     def __init__(self, parent, translator):
         wx.Panel.__init__(self, parent)
 
@@ -1051,6 +1161,8 @@ class MainTab(wx.Panel):
         self.static_text_status_header = None
         self._cfl_status = {}            # {cfl_key: str}  internal state
         self.btn_calculate = None        # new Calculate button
+        self._committing_grid_edit = False
+        self._bound_editor_ids = set()
 
         self.__set_layout__()
         self.__bind_events__()
@@ -1243,26 +1355,45 @@ class MainTab(wx.Panel):
         export_wrap, export_card, self._box_export, self._export_sizer = _make_card(
             self, self.translator.translate('export_to_visum_section')
         )
+        self._export_wrap = export_wrap
 
-        _btn_size = (185, 40)
         self.btn_export_mtx = _FlatButton(export_card, self.translator.translate('btn_export_mtx'), variant="secondary", height=40)
-        self.btn_export_mtx.SetMinSize(_btn_size)
-        self._export_sizer.Add(self.btn_export_mtx, 0, wx.EXPAND | wx.BOTTOM, 6)
-
         self.cb_overwrite_matrix = wx.CheckBox(export_card, -1, self.translator.translate('setting_overwrite_matrix'))
         self.cb_overwrite_matrix.SetValue(True)
         self.cb_overwrite_matrix.SetForegroundColour(_UI_BODY)
+        self.btn_export_net = _FlatButton(export_card, self.translator.translate('btn_export_net'), variant="secondary", height=40)
+        self.btn_export_master = _FlatButton(export_card, self.translator.translate('setting_import_to_visum'), variant="blue", height=40)
+        self.btn_export_master.cfl_level = 'all'
+
+        cb_w = _max_translated_text_width(
+            export_card, self.cb_overwrite_matrix.GetFont(), ['setting_overwrite_matrix'], self.translator
+        ) + 32
+        title_w = _max_translated_text_width(
+            export_card, self._box_export.GetFont(), ['export_to_visum_section'], self.translator
+        )
+        btn_font = wx.Font(9, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD)
+        btn_w = _max_translated_text_width(
+            export_card, btn_font, ['btn_export_mtx', 'btn_export_net', 'setting_import_to_visum'], self.translator
+        ) + 28
+        export_w = max(185, cb_w + 12, title_w, btn_w)
+
+        _btn_size = (export_w, 40)
+        self.btn_export_mtx.SetMinSize(_btn_size)
+        self._export_sizer.Add(self.btn_export_mtx, 0, wx.EXPAND | wx.BOTTOM, 6)
+
+        self.cb_overwrite_matrix.SetMinSize((export_w - 12, -1))
         self._export_sizer.Add(self.cb_overwrite_matrix, 0, wx.EXPAND | wx.LEFT | wx.BOTTOM, 12)
 
-        self.btn_export_net = _FlatButton(export_card, self.translator.translate('btn_export_net'), variant="secondary", height=40)
         self.btn_export_net.SetMinSize(_btn_size)
         self._export_sizer.Add(self.btn_export_net, 0, wx.EXPAND | wx.BOTTOM, 8)
 
-        self.btn_export_master = _FlatButton(export_card, self.translator.translate('setting_import_to_visum'), variant="blue", height=40)
-        self.btn_export_master.cfl_level = 'all'
         self.btn_export_master.SetMinSize(_btn_size)
         self._export_sizer.Add(self.btn_export_master, 0, wx.EXPAND)
         self._export_sizer.AddStretchSpacer()
+
+        self._box_export.SetMinSize((export_w, -1))
+        export_wrap.SetMinSize((export_w + 30, -1))
+        export_wrap.SetMaxSize((export_w + 30, -1))
 
         # Start with export buttons disabled in muted style
         self._set_export_buttons_state(enabled=False)
@@ -1277,12 +1408,13 @@ class MainTab(wx.Panel):
 
         self.SetSizer(vbox_outer)
 
+        for bg_win in (self, zone_card, cfl_card, export_card):
+            bg_win.Bind(wx.EVT_LEFT_DOWN, self._on_background_click)
+
         # ==== Event binding
 
-    ## Binds event handlers to UI elements in the main tab.
-    #  Sets up all event bindings for buttons and combo boxes in the main tab,
-    #  connecting them to the appropriate event handlers in the parent frame.
     def _apply_grid_headers(self):
+        """Apply translated titles and subtitles to the CFL grid column headers."""
         def _pair(title_key, sub_key):
             t = self.translator.translate(title_key)
             s = self.translator.translate(sub_key) if sub_key else ""
@@ -1336,6 +1468,8 @@ class MainTab(wx.Panel):
         return max_w
 
     def _on_col_label_paint(self, event):
+        """Paint flat two-line column headers for the CFL grid."""
+        _ensure_wx_app()
         try:
             win = self.cfl_grid.GetGridColLabelWindow()
             dc = wx.PaintDC(win)
@@ -1393,6 +1527,9 @@ class MainTab(wx.Panel):
         except Exception:
             logging.exception("Error painting grid column headers")
 
+    ## Binds event handlers to UI elements in the main tab.
+    #  Sets up all event bindings for buttons and combo boxes in the main tab,
+    #  connecting them to the appropriate event handlers in the parent frame.
     def __bind_events__(self):
         self.btn_export_mtx.Bind(wx.EVT_BUTTON, self.TopLevelParent.event_export_mtx_selected)
         self.btn_export_net.Bind(wx.EVT_BUTTON, self.TopLevelParent.event_export_net_selected)
@@ -1405,9 +1542,72 @@ class MainTab(wx.Panel):
 
         self.cfl_grid.Bind(wx.grid.EVT_GRID_CELL_LEFT_CLICK, self._on_grid_cell_click)
         self.cfl_grid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self._on_grid_cell_changed)
+        self.cfl_grid.Bind(wx.grid.EVT_GRID_EDITOR_CREATED, self._on_grid_editor_created)
         self.cfl_grid.Bind(wx.EVT_SIZE, self._on_grid_resize)
 
+    def commit_grid_edits(self):
+        """Commit and close any active inline cell editor in the CFL grid."""
+        if self._committing_grid_edit:
+            return
+        try:
+            if not self or not getattr(self, "cfl_grid", None):
+                return
+            if self.cfl_grid.IsCellEditControlEnabled() or self.cfl_grid.IsCellEditControlShown():
+                self._committing_grid_edit = True
+                try:
+                    self.cfl_grid.DisableCellEditControl()
+                finally:
+                    self._committing_grid_edit = False
+        except Exception:
+            self._committing_grid_edit = False
+            logging.exception("Error committing active CFL grid cell edit")
+
+    def _on_grid_editor_created(self, event):
+        """Bind focus-loss handling whenever the grid instantiates a cell editor control."""
+        ctrl = event.GetControl()
+        if ctrl is not None:
+            ctrl_id = ctrl.GetId()
+            if ctrl_id not in self._bound_editor_ids:
+                ctrl.Bind(wx.EVT_KILL_FOCUS, self._on_grid_editor_kill_focus)
+                self._bound_editor_ids.add(ctrl_id)
+        event.Skip()
+
+    def _on_grid_editor_kill_focus(self, event):
+        """Schedule a deferred commit when an inline grid editor loses focus."""
+        if not self._committing_grid_edit:
+            ctrl = event.GetEventObject()
+            ctrl_id = ctrl.GetId() if ctrl is not None else None
+            wx.CallAfter(self._commit_if_editor_unfocused, ctrl_id)
+        event.Skip()
+
+    def _commit_if_editor_unfocused(self, lost_ctrl_id):
+        """Commit the open grid editor only if focus has left that editor control."""
+        if not self or not getattr(self, "cfl_grid", None):
+            return
+        if not (self.cfl_grid.IsCellEditControlEnabled() or self.cfl_grid.IsCellEditControlShown()):
+            return
+        focused = wx.Window.FindFocus()
+        if focused is not None and lost_ctrl_id is not None and focused.GetId() == lost_ctrl_id:
+            return
+        row = self.cfl_grid.GetGridCursorRow()
+        col = self.cfl_grid.GetGridCursorCol()
+        editor = self.cfl_grid.GetCellEditor(row, col)
+        try:
+            active_ctrl = editor.GetControl() if editor is not None else None
+        finally:
+            if editor is not None:
+                editor.DecRef()
+        if active_ctrl is not None and lost_ctrl_id is not None and active_ctrl.GetId() != lost_ctrl_id:
+            return
+        self.commit_grid_edits()
+
+    def _on_background_click(self, event):
+        """Commit any pending grid cell edit when clicking background panels."""
+        self.commit_grid_edits()
+        event.Skip()
+
     def _on_grid_resize(self, event):
+        """Proportionally resize CFL grid columns to fill the available panel width."""
         try:
             if self._resizing_grid:
                 event.Skip()
@@ -1432,6 +1632,7 @@ class MainTab(wx.Panel):
         event.Skip()
 
     def _selected_cells(self) -> list[tuple[int, int]]:
+        """Return a sorted list of all currently selected (row, col) cell coordinates."""
         cells: set[tuple[int, int]] = set()
         for coord in self.cfl_grid.GetSelectedCells():
             cells.add((coord.GetRow(), coord.GetCol()))
@@ -1456,6 +1657,7 @@ class MainTab(wx.Panel):
         self.cfl_grid.SetCellTextColour(row, 1, _UI_TEXT if enabled else _UI_DISABLED_FG)
 
     def _toggle_row_active(self, row: int, enabled: bool):
+        """Enable or disable a CFL row and update its cell editors and status."""
         cfl_key = self._cfl_keys[row]
         self.cfl_grid.SetCellValue(row, 0, "1" if enabled else "")
         self.buttons_cfl_value[cfl_key].Enable(enabled)
@@ -1469,9 +1671,11 @@ class MainTab(wx.Panel):
             self._set_row_status(cfl_key, 'inactive')
 
     def _on_grid_cell_click(self, event):
+        """Handle checkbox toggling in column 0, including multi-row selections."""
         try:
             row, col = event.GetRow(), event.GetCol()
             if col == 0 and 0 <= row < len(self._cfl_keys):
+                self.commit_grid_edits()
                 new_state = not (self.cfl_grid.GetCellValue(row, 0) == "1")
                 sel = self._selected_cells()
                 target_rows = sorted({r for r, c in sel if c == 0}) if (row, 0) in sel and len(sel) > 1 else [row]
@@ -1485,6 +1689,7 @@ class MainTab(wx.Panel):
         event.Skip()
 
     def _on_grid_cell_changed(self, event):
+        """Validate numeric edits, apply multi-cell fills, and mark calculated rows outdated."""
         try:
             row, col = event.GetRow(), event.GetCol()
             if col == 0:
@@ -1516,6 +1721,7 @@ class MainTab(wx.Panel):
 
     ## Performs the calculation and updates status labels.
     def on_calculate(self, event):
+        self.commit_grid_edits()
         self.TopLevelParent.event_calculate(event)
         for cfl_key, cb in self.button_cfl_active.items():
             if cb.IsChecked():
@@ -1596,74 +1802,353 @@ class MainTab(wx.Panel):
         self.Refresh()
 
 
+class _HelpTabButton(wx.Panel):
+    """Flat tab button used in the HelpPopUp header row."""
+
+    def __init__(self, parent, tab_key: str, label: str, on_click, all_labels: list[str] | None = None):
+        super().__init__(parent, style=wx.NO_BORDER)
+        self._tab_key = tab_key
+        self._label = label
+        self._all_labels = list(all_labels) if all_labels else [label]
+        self._active = False
+        self._hover = False
+        self._on_click = on_click
+        self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
+        self.SetCursor(wx.Cursor(wx.CURSOR_HAND))
+        self._update_min_size()
+
+        self.Bind(wx.EVT_PAINT, self._on_paint)
+        self.Bind(wx.EVT_ENTER_WINDOW, self._on_enter)
+        self.Bind(wx.EVT_LEAVE_WINDOW, self._on_leave)
+        self.Bind(wx.EVT_LEFT_DOWN, self._on_down)
+
+    def set_active(self, active: bool):
+        """Set whether this tab is currently selected and refresh."""
+        if self._active != bool(active):
+            self._active = bool(active)
+            self._update_min_size()
+            self.Refresh()
+
+    def SetLabel(self, label: str):
+        """Update the tab label and recalculate minimum width."""
+        self._label = str(label)
+        if self._label not in self._all_labels:
+            self._all_labels.append(self._label)
+        self._update_min_size()
+        self.Refresh()
+
+    def _update_min_size(self):
+        dc = wx.ClientDC(self)
+        font = wx.Font(9, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD)
+        dc.SetFont(font)
+        tw = max((dc.GetTextExtent(lbl)[0] for lbl in self._all_labels), default=0)
+        self.SetMinSize((max(80, tw + 24), 38))
+
+    def _on_enter(self, _evt):
+        self._hover = True
+        self.Refresh()
+
+    def _on_leave(self, _evt):
+        self._hover = False
+        self.Refresh()
+
+    def _on_down(self, _evt):
+        if self._on_click is not None:
+            self._on_click(self._tab_key)
+
+    def _on_paint(self, _evt):
+        _ensure_wx_app()
+        try:
+            dc = wx.AutoBufferedPaintDC(self)
+            w, h = self.GetClientSize()
+            bg = _UI_HOVER_BG if (self._hover and not self._active) else _UI_CARD
+            dc.SetBackground(wx.Brush(bg))
+            dc.Clear()
+
+            font = wx.Font(
+                9,
+                wx.FONTFAMILY_DEFAULT,
+                wx.FONTSTYLE_NORMAL,
+                wx.FONTWEIGHT_BOLD if self._active else wx.FONTWEIGHT_NORMAL,
+            )
+            dc.SetFont(font)
+            dc.SetTextForeground(_UI_BLUE if self._active else _UI_BODY)
+            tw, th = dc.GetTextExtent(self._label)
+            dc.DrawText(self._label, max(8, (w - tw) // 2), (h - th) // 2)
+
+            if self._active:
+                dc.SetPen(wx.TRANSPARENT_PEN)
+                dc.SetBrush(wx.Brush(_UI_BLUE))
+                dc.DrawRectangle(0, max(0, h - 2), w, 2)
+        except Exception:
+            logging.exception("Error painting help tab button")
+
+
 ## @class HelpPopUp
 #  @brief A popup window for displaying documentation pages.
 #
-#  The `HelpPopUp` class creates a wxPython-based window that embeds multiple documentation
-#  pages in a tabbed interface using `wx.Notebook` and `wx.html2.WebView`. It supports Markdown (`.md`) files
-#  by converting them to HTML before rendering.
+#  The `HelpPopUp` class creates a wxPython-based window that embeds user and code
+#  documentation pages using `wx.html2.WebView`, with a top tab bar and an inline
+#  language toggle (active for Application/Foundations, disabled for Code Documentation).
 class HelpPopUp(wx.Frame):
-    ## Initializes the documentation popup.
+    _TAB_LABELS = {
+        "en": {
+            "title": "Help",
+            "application": "Application",
+            "foundations": "Foundations",
+            "documentation_code": "Code Documentation",
+            "nav_back_tip": "Back",
+            "nav_forward_tip": "Forward",
+            "nav_home": "Home",
+            "nav_home_tip": "Back to start page",
+        },
+        "de": {
+            "title": "Hilfe",
+            "application": "Anwendung",
+            "foundations": "Grundlagen",
+            "documentation_code": "Codedokumentation",
+            "nav_back_tip": "Zurück",
+            "nav_forward_tip": "Vorwärts",
+            "nav_home": "Start",
+            "nav_home_tip": "Zur Startseite",
+        },
+    }
+
+    ## Initialises the documentation popup.
     #  @param parent The parent wx object.
-    #  @param translator The translator object to determine the language.
+    #  @param translator The translator object to determine the initial language.
     #  @param file_dir The directory containing the documentation files.
     def __init__(self, parent, translator, file_dir: Path):
-        super(HelpPopUp, self).__init__(parent, title="Help", size=(900, 900))
+        self._translator = translator
+        self._file_dir = Path(file_dir)
+        lang = translator.get_selected_language()
+        self._doc_lang = lang if lang in self._TAB_LABELS else "en"
+        self._active_tab = "application"
+        self._code_doc_loaded = False
 
-        ## @var notebook
-        #  A wx.Notebook widget containing different documentation tabs.
-        notebook = wx.Notebook(self)
+        super(HelpPopUp, self).__init__(
+            parent,
+            title=self._TAB_LABELS[self._doc_lang]["title"],
+            size=(950, 880),
+        )
+        self.SetBackgroundColour(_UI_BG)
 
-        # Get the selected language from the translator
-        selected_language = translator.get_selected_language()
-
-        # Determine the correct documentation subdirectory based on the language
-        doc_dir = file_dir / "documentation" / selected_language
-
-        ## @var dict_docu
-        #  A dictionary mapping tab names to documentation file paths based on the selected language.
-        dict_docu = {
-            translator.translate('application'): doc_dir / "application.html",
-            translator.translate('foundations'): doc_dir / "foundations.html",
-            translator.translate('documentation_code'): doc_dir.parent / "code" / "html" / "index.html",
-        }
-
-        # Create tabs with embedded WebView for each documentation page
-        for page_name, file_path in dict_docu.items():
-            panel = wx.Panel(notebook)
-            sizer = wx.BoxSizer(wx.VERTICAL)
-
-            ## @var html_view
-            #  A WebView widget to render the documentation content.
-            html_view =wx.html2.WebView.New(panel)
-
-            if file_path.suffix == ".html":
-                if file_path.exists():
-                    # Load URL correctly for local files
-                    wx.CallAfter(html_view.LoadURL, str(file_path.resolve()))
-                else:
-                    html_view.SetPage(f"<h3>Error: File {file_path} not found!</h3>", "")
-            else:
-                html_view.SetPage("<h3>Error: Unsupported file format.</h3>", "")
-
-            sizer.Add(html_view, 1, wx.EXPAND | wx.ALL, 5)
-            panel.SetSizer(sizer)
-
-            # Add the panel as a new tab
-            notebook.AddPage(panel, page_name)
-
-        ## @var main_sizer
-        #  The main layout container for the popup window.
         main_sizer = wx.BoxSizer(wx.VERTICAL)
-        main_sizer.Add(notebook, 1, wx.EXPAND)
+
+        # ---- Top tab bar with right-aligned language toggle ----
+        self._top_bar = wx.Panel(self)
+        top_bar = self._top_bar
+        top_bar.SetBackgroundColour(_UI_CARD)
+        top_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        self._tab_buttons = {}
+        labels = self._TAB_LABELS[self._doc_lang]
+        for tab_key in ("application", "foundations", "documentation_code"):
+            all_tab_labels = [lang_dict[tab_key] for lang_dict in self._TAB_LABELS.values()]
+            btn = _HelpTabButton(top_bar, tab_key, labels[tab_key], self._select_tab, all_labels=all_tab_labels)
+            self._tab_buttons[tab_key] = btn
+            top_sizer.Add(btn, 0, wx.EXPAND | wx.LEFT, 4)
+
+        top_sizer.AddStretchSpacer(1)
+
+        self.btn_nav_back = _FlatButton(top_bar, "\u2190", variant="secondary", height=30)
+        self.btn_nav_back.SetMinSize((34, 30))
+        self.btn_nav_back.SetToolTip(labels["nav_back_tip"])
+        self.btn_nav_forward = _FlatButton(top_bar, "\u2192", variant="secondary", height=30)
+        self.btn_nav_forward.SetMinSize((34, 30))
+        self.btn_nav_forward.SetToolTip(labels["nav_forward_tip"])
+        self.btn_nav_home = _FlatButton(top_bar, labels["nav_home"], variant="secondary", height=30)
+        nav_dc = wx.ClientDC(top_bar)
+        nav_dc.SetFont(wx.Font(9, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL))
+        home_w = max(54, max(nav_dc.GetTextExtent(d["nav_home"])[0] for d in self._TAB_LABELS.values()) + 24)
+        self.btn_nav_home.SetMinSize((home_w, 30))
+        self.btn_nav_home.SetToolTip(labels["nav_home_tip"])
+
+        self.btn_nav_back.Bind(wx.EVT_BUTTON, self._on_nav_back)
+        self.btn_nav_forward.Bind(wx.EVT_BUTTON, self._on_nav_forward)
+        self.btn_nav_home.Bind(wx.EVT_BUTTON, self._on_nav_home)
+
+        top_sizer.Add(self.btn_nav_back, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+        top_sizer.Add(self.btn_nav_forward, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 4)
+        top_sizer.Add(self.btn_nav_home, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 10)
+
+        self.lang_toggle = _SegmentedToggle(
+            top_bar,
+            [("en", "English"), ("de", "Deutsch")],
+            selected_key=self._doc_lang,
+            on_change=self._on_language_change,
+            height=30,
+        )
+        self.lang_toggle.SetMinSize((160, 30))
+        top_sizer.Add(self.lang_toggle, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 12)
+        top_bar.SetSizer(top_sizer)
+        main_sizer.Add(top_bar, 0, wx.EXPAND)
+
+        divider = wx.Panel(self, size=(-1, 1), style=wx.NO_BORDER)
+        divider.SetMinSize((-1, 1))
+        divider.SetMaxSize((-1, 1))
+        divider.SetBackgroundColour(_UI_BORDER_SOFT)
+        main_sizer.Add(divider, 0, wx.EXPAND)
+
+        # ---- Content area with one WebView per tab ----
+        self._content_panel = wx.Panel(self)
+        self._content_panel.SetBackgroundColour(_UI_CARD)
+        self._content_sizer = wx.BoxSizer(wx.VERTICAL)
+        self._webviews = {}
+
+        for tab_key in ("application", "foundations", "documentation_code"):
+            html_view = wx.html2.WebView.New(self._content_panel)
+            html_view.Bind(wx.html2.EVT_WEBVIEW_NAVIGATED, lambda _evt: self._update_nav_buttons())
+            if tab_key == "documentation_code":
+                html_view.Bind(wx.html2.EVT_WEBVIEW_LOADED, self._on_code_doc_loaded)
+            else:
+                html_view.Bind(wx.html2.EVT_WEBVIEW_LOADED, lambda _evt: self._update_nav_buttons())
+            self._webviews[tab_key] = html_view
+            self._content_sizer.Add(html_view, 1, wx.EXPAND | wx.ALL, 4)
+
+        self._content_panel.SetSizer(self._content_sizer)
+        main_sizer.Add(self._content_panel, 1, wx.EXPAND)
         self.SetSizer(main_sizer)
+
+        self._reload_doc_pages()
+        self._select_tab("application")
         self.Show()
+
+    def _doc_path(self, tab_key: str) -> Path:
+        """Resolve the HTML file path for the given documentation tab."""
+        if tab_key == "application":
+            return self._file_dir / "documentation" / self._doc_lang / "application.html"
+        if tab_key == "foundations":
+            return self._file_dir / "documentation" / self._doc_lang / "foundations.html"
+        return self._file_dir / "documentation" / "code" / "html" / "index.html"
+
+    def _load_tab_page(self, tab_key: str, file_path: Path):
+        """Load an HTML documentation file (or an error notice) into the tab's WebView."""
+        html_view = self._webviews[tab_key]
+        if file_path.suffix == ".html":
+            if file_path.exists():
+                wx.CallAfter(html_view.LoadURL, str(file_path.resolve()))
+            else:
+                html_view.SetPage(f"<h3>Error: File {file_path} not found!</h3>", "")
+        else:
+            html_view.SetPage("<h3>Error: Unsupported file format.</h3>", "")
+
+    def _reload_doc_pages(self):
+        """Reload the language-specific Application and Foundations HTML pages."""
+        for tab_key in ("application", "foundations"):
+            self._load_tab_page(tab_key, self._doc_path(tab_key))
+
+    def _ensure_doxygen_sidebar_visible(self):
+        """Ensure Doxygen's treeview sidebar is not collapsed to 0px from a hidden load or stale cookie."""
+        view = self._webviews.get("documentation_code")
+        if view is None:
+            return
+        js = (
+            "(function(){"
+            "var s=document.getElementById('side-nav');"
+            "var c=document.getElementById('doc-content');"
+            "if(s && c && s.offsetWidth < 120){"
+            "  try{localStorage.removeItem('width');}catch(e){}"
+            "  try{document.cookie='width=250; path=/';}catch(e){}"
+            "  s.style.width='250px';"
+            "  c.style.marginLeft='250px';"
+            "  try{window.dispatchEvent(new Event('resize'));}catch(e){}"
+            "}"
+            "})();"
+        )
+        try:
+            view.RunScript(js)
+        except Exception:
+            pass
+
+    def _on_code_doc_loaded(self, _evt):
+        """Restore Doxygen sidebar width and refresh nav buttons after Code Documentation finishes loading."""
+        self._ensure_doxygen_sidebar_visible()
+        self._update_nav_buttons()
+
+    def _select_tab(self, tab_key: str):
+        """Switch the visible documentation tab, toggle nav buttons, and lazy-load Code Documentation."""
+        self._active_tab = tab_key
+        for key, btn in self._tab_buttons.items():
+            btn.set_active(key == tab_key)
+        for key, view in self._webviews.items():
+            view.Show(key == tab_key)
+        self._content_panel.Layout()
+
+        is_code_doc = (tab_key == "documentation_code")
+        for nav_btn in (self.btn_nav_back, self.btn_nav_forward, self.btn_nav_home):
+            nav_btn.Show(is_code_doc)
+        self.lang_toggle.Enable(not is_code_doc)
+        self._top_bar.Layout()
+
+        if is_code_doc:
+            if not self._code_doc_loaded:
+                self._code_doc_loaded = True
+                self._load_tab_page("documentation_code", self._doc_path("documentation_code"))
+            else:
+                wx.CallAfter(self._ensure_doxygen_sidebar_visible)
+        self._update_nav_buttons()
+
+    def _update_nav_buttons(self):
+        """Update enabled states of Back and Forward buttons for the active WebView."""
+        view = self._webviews.get(self._active_tab)
+        if view is None:
+            return
+        try:
+            self.btn_nav_back.Enable(bool(view.CanGoBack()))
+            self.btn_nav_forward.Enable(bool(view.CanGoForward()))
+        except Exception:
+            pass
+
+    def _on_nav_back(self, _evt):
+        """Navigate one page back in the active documentation WebView."""
+        view = self._webviews.get(self._active_tab)
+        if view is not None:
+            try:
+                if view.CanGoBack():
+                    view.GoBack()
+            except Exception:
+                logging.exception("Error navigating back in HelpPopUp")
+            self._update_nav_buttons()
+
+    def _on_nav_forward(self, _evt):
+        """Navigate one page forward in the active documentation WebView."""
+        view = self._webviews.get(self._active_tab)
+        if view is not None:
+            try:
+                if view.CanGoForward():
+                    view.GoForward()
+            except Exception:
+                logging.exception("Error navigating forward in HelpPopUp")
+            self._update_nav_buttons()
+
+    def _on_nav_home(self, _evt):
+        """Return the active documentation tab to its start page."""
+        self._load_tab_page(self._active_tab, self._doc_path(self._active_tab))
+        self._update_nav_buttons()
+
+    def _on_language_change(self, lang: str):
+        """Switch documentation tab language between English and German."""
+        if lang not in self._TAB_LABELS or lang == self._doc_lang:
+            return
+        self._doc_lang = lang
+        labels = self._TAB_LABELS[self._doc_lang]
+        self.SetTitle(labels["title"])
+        for tab_key, btn in self._tab_buttons.items():
+            btn.SetLabel(labels[tab_key])
+        self.btn_nav_back.SetToolTip(labels["nav_back_tip"])
+        self.btn_nav_forward.SetToolTip(labels["nav_forward_tip"])
+        self.btn_nav_home.SetLabel(labels["nav_home"])
+        self.btn_nav_home.SetToolTip(labels["nav_home_tip"])
+        self._top_bar.Layout()
+        self._reload_doc_pages()
 
 
 
 if __name__ == '__main__':
-    _translations_path = _SCRIPT_DIR / "translations.json"
+    _translations_path = _SCRIPT_DIR / "localisation" / "translations.json"
     translator = Translator(_translations_path, language="en")
     app = wx.App()
+    _ensure_wx_app()
     frame = DirectLineNetworkToolFrame(translator)
     app.MainLoop()

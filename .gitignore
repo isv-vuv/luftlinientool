@@ -11,6 +11,8 @@ VFS 0_max_nachbar_1_anz_versorgungszentren_1.mtx
 *.pyc
 *.iml
 /.idea
-Version/PHL_V1.ver
+Visum/PHL_V1.ver
+__pycache__/
+dist/
 mtx/RIN_VFS 0_n=1.mtx
 mtx/RIN_VFS 1_n=1.mtx

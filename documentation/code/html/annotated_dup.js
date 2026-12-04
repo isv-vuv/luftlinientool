@@ -1,16 +1,23 @@
 var annotated_dup =
 [
-    [ "cfl_directlinenetwork_tool", "namespacecfl__directlinenetwork__tool.html", [
-      [ "DirectLineNetworkCalculator", "classcfl__directlinenetwork__tool_1_1_direct_line_network_calculator.html", "classcfl__directlinenetwork__tool_1_1_direct_line_network_calculator" ]
+    [ "cfl_directlinenetwork_tool", "a00024.html", [
+      [ "DirectLineNetworkCalculator", "a00075.html", "a00075" ]
     ] ],
-    [ "dlnt_GUI", "namespacedlnt___g_u_i.html", [
-      [ "DirectLineNetworkToolFrame", "classdlnt___g_u_i_1_1_direct_line_network_tool_frame.html", "classdlnt___g_u_i_1_1_direct_line_network_tool_frame" ],
-      [ "HelpPopUp", "classdlnt___g_u_i_1_1_help_pop_up.html", "classdlnt___g_u_i_1_1_help_pop_up" ],
-      [ "LogTab", "classdlnt___g_u_i_1_1_log_tab.html", "classdlnt___g_u_i_1_1_log_tab" ],
-      [ "MainTab", "classdlnt___g_u_i_1_1_main_tab.html", "classdlnt___g_u_i_1_1_main_tab" ],
-      [ "WxTextCtrlHandler", "classdlnt___g_u_i_1_1_wx_text_ctrl_handler.html", "classdlnt___g_u_i_1_1_wx_text_ctrl_handler" ]
+    [ "dlnt_GUI", "a00023.html", [
+      [ "_FlatButton", "a00035.html", "a00035" ],
+      [ "_FlatProgressBar", "a00039.html", "a00039" ],
+      [ "_SegmentedToggle", "a00043.html", "a00043" ],
+      [ "_GridBoolProxy", "a00047.html", "a00047" ],
+      [ "_GridIntProxy", "a00051.html", "a00051" ],
+      [ "_CenteredBoolRenderer", "a00055.html", "a00055" ],
+      [ "DirectLineNetworkToolFrame", "a00059.html", "a00059" ],
+      [ "MainTab", "a00063.html", "a00063" ],
+      [ "_HelpTabButton", "a00067.html", "a00067" ],
+      [ "HelpPopUp", "a00071.html", "a00071" ]
     ] ],
-    [ "language_management", "namespacelanguage__management.html", [
-      [ "Translator", "classlanguage__management_1_1_translator.html", "classlanguage__management_1_1_translator" ]
+    [ "localisation", "a00025.html", [
+      [ "language_management", "a00026.html", [
+        [ "Translator", "a00079.html", "a00079" ]
+      ] ]
     ] ]
 ];

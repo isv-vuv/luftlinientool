@@ -1,8 +1,11 @@
 var searchData=
 [
-  ['update_5flabel_5fcfl_0',['update_label_cfl',['../classcfl__directlinenetwork__tool_1_1_direct_line_network_calculator.html#a457a38fa8db75bc95b5fa0228beddb19',1,'cfl_directlinenetwork_tool::DirectLineNetworkCalculator']]],
-  ['update_5fparam_5fcfl_1',['update_param_cfl',['../classdlnt___g_u_i_1_1_direct_line_network_tool_frame.html#ade9ee607215ad5b4635571d99894e88a',1,'dlnt_GUI::DirectLineNetworkToolFrame']]],
-  ['update_5fselected_5flanguage_2',['update_selected_language',['../classlanguage__management_1_1_translator.html#a416279e75fa6ea5bb9229dd83bc94553',1,'language_management::Translator']]],
-  ['user_20interface_20gui_3',['Application using graphical user interface (GUI)',['../C:/Users/ac128405/Desktop/Software/Luftlinientool/Luftlinientool2022/README.md#autotoc_md1',1,'']]],
-  ['using_20graphical_20user_20interface_20gui_4',['Application using graphical user interface (GUI)',['../C:/Users/ac128405/Desktop/Software/Luftlinientool/Luftlinientool2022/README.md#autotoc_md1',1,'']]]
+  ['readme_2emd_0',['README.md',['../a00020.html',1,'']]],
+  ['recommended_20for_20end_20users_1',['Option 1: Pre-packaged Release (recommended for end users)',['../index.html#autotoc_md3',1,'']]],
+  ['refresh_5fgui_5ftext_2',['refresh_gui_text',['../a00059.html#a94b2fac9182fc61d298703fc7ab684bc',1,'dlnt_GUI.DirectLineNetworkToolFrame.refresh_gui_text()'],['../a00063.html#aa32aa687ededa0f42bfee46ae1d0c923',1,'dlnt_GUI.MainTab.refresh_gui_text()']]],
+  ['release_20packaging_3',['Automated Tests &amp;amp; Release Packaging',['../index.html#autotoc_md16',1,'']]],
+  ['release_20recommended_20for_20end_20users_4',['Option 1: Pre-packaged Release (recommended for end users)',['../index.html#autotoc_md3',1,'']]],
+  ['repository_5',['Option 2: Minimal Files from Repository',['../index.html#autotoc_md4',1,'']]],
+  ['requirements_6',['Requirements',['../index.html#autotoc_md12',1,'']]],
+  ['root_5flogger_7',['root_logger',['../a00028.html#a64d71eb34c5cef5e1b63752fa80f8122',1,'example_application_wo_gui']]]
 ];

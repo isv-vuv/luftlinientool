@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
     <meta charset="utf-8">
-    <title>Anwendung - Luftlinientool2022</title>
+    <title>Grundlagen - Luftlinientool (LLT)</title>
     <script type="text/javascript" async
       src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.0/es5/tex-mml-chtml.js">
     </script>
@@ -16,10 +16,13 @@
         h1, h2, h3 {
             color: #333;
         }
-        pre {
+        pre, code {
             background: #f4f4f4;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+        pre {
             padding: 10px;
-            border-radius: 5px;
             overflow-x: auto;
         }
         img {
@@ -57,13 +60,13 @@
   </ol>
 
   <p>Umsetzung in der Funktion
-    <a href="#calculate_vfs">calculate_vfs(self, vfs)</a> der Klasse
-    <a href="#LuftlinienCalculator">DirectLineNetworkCalculator</a>.
+    <code>calculate_cfl(self, cfl)</code> der Klasse
+    <code>DirectLineNetworkCalculator</code>.
   </p>
 
   <h3>Initialisierung und Filterung der relevanten Verkehrszellen</h3>
   <ul>
-    <li>Zunächst werden die Verkehrszellen mit einer Zentralität ≥ <em>VFS</em>  gefiltert, um nur die Verkehrszellen zu berücksichtigen, die für die aktuelle Verbindungsfunktionsstufe <em>VFS</em> relevant sind.
+    <li>Zunächst werden die Verkehrszellen mit einer Zentralität &le; <em>VFS</em>-Wert gefiltert, um nur die Verkehrszellen zu berücksichtigen, die für die aktuelle Verbindungsfunktionsstufe <em>VFS</em> relevant sind.
         Verkehrszellen, die inaktiv sind oder keine Verbindungsanforderungen erfüllen, werden ausgeschlossen.</li>
     <li>Es erfolgt eine Überprüfung, um sicherzustellen, dass keine Verkehrszellen identische Koordinaten haben.</li>
   </ul>
@@ -75,10 +78,10 @@
       <li>Die Delaunay-Triangulation verbindet zweidimensionale Punkte so, dass innerhalb des Umkreises der resultierenden Dreiecke keine weiteren Punkte enthalten sind.
           Hinweis: Es werden nicht die Kantenlängen minimiert, sondern die Delaunay-Triangulation entspricht einer Maximierung des Innenwinkels über alle Dreiecke.</li>
     <li>Die resultierenden Nachbarschaftsverbindungen werden in einer symmetrischen Adjazenzmatrix gespeichert.</li>
-    <li>Es können auch Verbindungen besserer Funktionsstufen ermittelt werden (Verkehrszellen mit Zentralität &gt; <em>VFS</em> ).</li>
+    <li>Es können auch Verbindungen besserer Funktionsstufen ermittelt werden (Verkehrszellen mit höherer Zentralität bzw. kleinerem Zentralitätswert).</li>
   </ul>
 
-<h3>Berücksichtigung n-nächste Nachbarn</h3>
+  <h3>Berücksichtigung n-nächste Nachbarn</h3>
 <ul>
   <li>Berechnung Erreichbarkeitsmatrix der Adjazenzmatrix A in n Schritten:
     <br><em>
@@ -118,7 +121,7 @@
   </p>
 
     <div class="align-block">
-        <p><em>M<sub>o ∨ d</sub></em> = <em>o · d<sup>T</sup></em> = </p>
+        <p><em>M<sub>o &or; d</sub></em> = <em>o &middot; d<sup>T</sup></em> = </p>
         <table>
             <tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
             <tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
@@ -127,7 +130,7 @@
             <tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
         </table>
 
-        <p><em>M<sub>symmetrisch</sub></em> = <em>M<sub>o ∨ d</sub></em> + <em>M<sub>o ∨ d</sub><sup>T</sup></em> = </p>
+        <p><em>M<sub>symmetrisch</sub></em> = <em>M<sub>o &or; d</sub></em> + <em>M<sub>o &or; d</sub><sup>T</sup></em> = </p>
         <table>
             <tr><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>
             <tr><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr>
@@ -151,15 +154,14 @@
     <li>
       Bei Bedarf werden die benötigten Infrastrukturobjekte (Knoten, Streckentypen, Strecken, Anbindungen) unter Berücksichtigung aller berechneten Adjazenzmatrizen aktualisiert und als Attribute der Instanz des Luftlinienkalkulators gespeichert.
       Die Umsetzung erfolgt in der Funktion
-      <a href="#extract_net">extract_net</a> der Klasse
-      <a href="#LuftlinienCalculator">DirectLineNetworkCalculator</a>.
+      <code>extract_net</code> der Klasse
+      <code>DirectLineNetworkCalculator</code>.
       Die für Visum relevante Nummerierung der Objekte berücksichtigt dabei die vorhandenen Objekte in der aktiven Visuminstanz.
     </li>
     <li>
       Die Funktion
-      <a href="#export_net">export_net</a> erstellt eine .net Datei mit der Infrastruktur der gewählten Verbindungsfunktionsstufen und öffnet diese in der aktuellen Visuminstanz.
+      <code>export_net</code> erstellt eine <code>.net</code>-Datei mit der Infrastruktur der gewählten Verbindungsfunktionsstufen und öffnet diese in der aktuellen Visuminstanz.
     </li>
   </ol>
 </body>
-
 </html>

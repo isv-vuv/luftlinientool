@@ -17,6 +17,7 @@
 # @date 2022
 
 
+import sys
 import pandas as pd
 import logging
 import webbrowser
@@ -25,7 +26,12 @@ from scipy.spatial import Delaunay
 from pathlib import Path
 from math import radians
 import win32com.client as com
-from language_management import Translator
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from localisation.language_management import Translator
 
 
 # ====== general, useful functions =====
@@ -287,8 +293,6 @@ class DirectLineNetworkCalculator:
             else:
                 set_active_zones = set(arr_active.ravel())
             self.zones["IsActive"] = self.zones["No"].isin(set_active_zones)
-
-            logging.info("%s Zones loaded", len(self.zones))
         else:
             self.visum = None
             logging.warning("Loading zone data failed, input format is not implemented.")
@@ -309,6 +313,15 @@ class DirectLineNetworkCalculator:
         self.attr_is_from_zone = attr_orig
         ## Destination filter attribute
         self.attr_is_to_zone = attr_dest
+
+        if self.visum is not None:
+            logging.info(
+                "  Loaded %d zones (centrality=%s, origin=%s, destination=%s)",
+                len(self.zones),
+                self.attr_central_level,
+                self.attr_is_from_zone,
+                self.attr_is_to_zone,
+            )
 
         # Init VFS matrices
         # Dict with matrix per VFS: Number of zones x Number of zones
@@ -414,11 +427,11 @@ class DirectLineNetworkCalculator:
     # @return None - Results are stored in internal matrices
     def calculate_main(self, on_progress=None):
         # initialize result matrices
-        logging.info("Starting calculation for all CFLs.")
-        self.init_results()
-        logging.info("Adjacency matrices have been initialized.")
-
         cfl_keys = list(self.cfl)
+        logging.info("=== Calculation (%d CFLs) ===", len(cfl_keys))
+        self.init_results()
+        logging.debug("Adjacency matrices initialized.")
+
         total = max(1, len(cfl_keys))
         if on_progress:
             on_progress(0, total, "")
@@ -432,7 +445,7 @@ class DirectLineNetworkCalculator:
             if on_progress:
                 on_progress(idx, total, str(self.cfl_labels.get(cfl, cfl)))
 
-        logging.info("The calculation for all CFLs is complete.")
+        logging.info("Calculation completed.")
 
     ## Calculates the connections of a Connectivity Function Level (CFL).
     # This method determines all valid connections between zones for a specific CFL by:
@@ -474,6 +487,7 @@ class DirectLineNetworkCalculator:
 
         # check, if there are zones with identical coordinates (creates wrong result in triangulation)
         # if yes, raise an error
+        cfl_label = self.cfl_labels.get(cfl, cfl)
         if len(active_zones) > len(active_zones[["XCoord", "YCoord"]].drop_duplicates()):
             duplicate_zones = active_zones[active_zones.duplicated(subset=["XCoord", "YCoord"], keep=False)]
             duplicate_zones_string = ', '.join(
@@ -481,16 +495,15 @@ class DirectLineNetworkCalculator:
             error_msg = f'Aborted: Zones with identical coordinates found (NUMBER/NAME): {duplicate_zones_string}'
             raise ValueError(error_msg)
         elif len(active_zones) < 3:
-            logging.info(f'{cfl}: Too few zones are active.')
+            logging.warning("  %s (val=%s): skipped (%d active zones, need >= 3)", cfl_label, value_vfs, len(active_zones))
         else:
-            logging.info(f'{cfl}: Performing Delaunay triangulation for {len(active_zones)} zones')
-
+            num_triangles = 0
             if k_neighbour > 0:
 
                 # Delaunay Triangulation
                 tri = Delaunay(active_zones[["XCoord", "YCoord"]])
                 zone_orig_idx_triangles = active_zones.index.values[tri.simplices]
-                logging.info(f'{cfl}: {len(zone_orig_idx_triangles)} triangles were created')
+                num_triangles = len(zone_orig_idx_triangles)
 
                 # fill adjacency matrix:
                 # loop over all triangles
@@ -507,7 +520,6 @@ class DirectLineNetworkCalculator:
 
             # if more than the neighbours of degree 1 are considered:
             if k_neighbour > 1:
-                logging.info(f'{cfl}: the neighborhood degree must be calculated')
                 # get adjacency matrx based on the reachability matrix in k steps
                 adj_k_steps = self.calculate_reachability_max_steps(k_neighbour, cfl)
                 # set adjacency matrix of cfl to reachability matrix
@@ -596,9 +608,15 @@ class DirectLineNetworkCalculator:
                 # export resulting infrastructure of triangular network to visum
                 self.export_net(links_additive=False, list_cfl=[cfl])
 
-                logging.info(f'{cfl}: : The result can be viewed in Visum.')
-
-            logging.info(f'The calculation for {cfl} is completed.')
+            logging.info(
+                "  %s (val=%s, n=%s, v=%s): %d zones, %d triangles",
+                cfl_label,
+                value_vfs,
+                k_neighbour,
+                num_suppliers_cfl,
+                len(active_zones),
+                num_triangles,
+            )
 
     ## Deletes nodes in Visum that do not connect any links.
     # All nodes without links are filtered & the active nodes are deleted.
@@ -623,13 +641,8 @@ class DirectLineNetworkCalculator:
         # reset filter
         self.visum.Filters.NodeFilter().Init()
 
-        logging.info(f'{n} isolated nodes were deleted.')
+        logging.info("  Deleted %d isolated nodes.", n)
 
-    ## Exports the desired adjacency matrices either directly to Visum (if Visum instance is linked)
-    # or as .mtx file.
-    # Existing matrices are overwritten.
-    # @param visum: optional visum instance. Default None
-    # @param list_cfl: optional set of CFL. Default: None (all of the object)
     def _resolve_visum_output_dir(self, path_type_id: int, subdir_name: str) -> Path:
         """Resolve output directory: explicit path_output, else <folder of the open version file>/<subdir>."""
         if self.path_output is not None:
@@ -649,15 +662,20 @@ class DirectLineNetworkCalculator:
                 pass
         return Path.cwd() / subdir_name
 
-    def export_matrix(self, list_cfl=None, overwrite_existing: bool = True):
+    ## Exports the desired adjacency matrices either directly to Visum (if a Visum instance is linked)
+    #  or as .mtx files.
+    #  @param list_cfl Optional collection of CFL keys to export. Default: None (all calculated CFLs).
+    #  @param overwrite_existing If True, overwrite matching existing Visum matrices; otherwise create a new suffixed matrix.
+    #  @param log_header Whether to write a section header line to the log.
+    def export_matrix(self, list_cfl=None, overwrite_existing: bool = True, log_header: bool = True):
         # If visum instance recognised:
         # create & export data directly in visum (for networks with <1500 zones via SetValues, otherwise via .mtx O-Format)
         # Otherwise: Save .mtx file
 
-        if list_cfl is None:
-            list_cfl = self.cfl.keys()
+        list_cfl = list(self.cfl.keys()) if list_cfl is None else list(list_cfl)
 
-        logging.info(f'Starting the export of {len(list_cfl)} matrices.')
+        if log_header:
+            logging.info("=== Matrix Export (%d matrices, overwrite=%s) ===", len(list_cfl), overwrite_existing)
 
         for cfl in list_cfl:
             if cfl not in self.matrices_cfl.keys():
@@ -741,7 +759,6 @@ class DirectLineNetworkCalculator:
 
                 f.write(str_header)
                 df_mat_light.to_csv(f, header=False, sep=" ", index=False)
-                logging.info(f'Matrix {name_matrix} saved to file: {path_mat_file}')
 
             # If an instance exists, import content into Visum
             if self.visum is not None:
@@ -749,7 +766,6 @@ class DirectLineNetworkCalculator:
                     matrix_instance = self.visum.Net.Matrices.ItemByKey(existing_matrix_no)
                     matrix_instance.SetAttValue("CODE", target_matrix_name)
                     matrix_instance.SetAttValue("NAME", target_matrix_name)
-                    logging.info(f"Matrix '{target_matrix_name}' (No {existing_matrix_no}) exists, content will be overwritten.")
                 else:
                     matrix_instance = self.visum.Net.AddMatrix(-1, 2, 3)
                     matrix_instance.SetAttValue("CODE", target_matrix_name)
@@ -760,13 +776,14 @@ class DirectLineNetworkCalculator:
                 # Otherwise an mtx file must be written
                 if self.visum.Net.Zones.Count < 1500:
                     matrix_instance.SetValues(matrix_cfl)
-                    logging.info(f'{target_matrix_name}: was read into Visum.')
                 else:
                     matrix_instance.Open(str(path_mat_file), ReadAdditive=False)
-                    logging.info(f'{target_matrix_name}: was read into Visum.')
+
+                action = f"overwritten (No {existing_matrix_no})" if existing_matrix_no is not None else "created"
+                logging.info("  %s -> %s | file: %s", target_matrix_name, action, path_mat_file)
 
             else:
-                logging.info(f'Visum is not running. Matrices were exported as files to: {path_mat}')
+                logging.info("  %s -> saved (no Visum) | file: %s", target_matrix_name, path_mat_file)
 
     ## Creates the infrastructure objects in preparation for exporting the infrastructure in the form of dictionaries for nodes, lines, and line types.
     # Called if an object is not present in the dictionaries during export.
@@ -926,7 +943,7 @@ $VERSION:VERSNR;FILETYPE;LANGUAGE;UNIT
             if self.visum.Net.Links.Count < len(df_edges):
                 logging.warning("Error importing the network file.")
 
-        logging.info(f'The network file of {len(list_cfl)} CFLs has been exported to Visum.')
+        logging.info("  Exported network for %d CFLs to Visum.", len(list_cfl))
 
     ## Exports the connections and the number of connections as zone UDAs to Visum
     #  @param cfl The cfl (connection function level) for which the connections should be exported

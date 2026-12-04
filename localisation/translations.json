@@ -1,0 +1,202 @@
+{
+  "name_tool_short": {
+    "en": "DLNT",
+    "de": "LLT"
+  },
+  "file_selection": {
+    "en": "Choose a VISUM model",
+    "de": "Wähle ein Visumnetz"
+  },
+  "ver_files": {
+    "en": "VISUM version files",
+    "de": "Versiondateien"
+  },
+  "app_title": {
+    "en": "Calculation of direct-line networks based on connectivity function levels",
+    "de": "Ermittlung von Luftliniennetzen basierend auf Verbindungsfunktionsstufen"
+  },
+  "menu_reset_calculations": {
+    "en": "Reset Calculation",
+    "de": "Berechnungen zurücksetzen"
+  },
+  "menu_set_defaults": {
+    "en": "Set Default Configuration",
+    "de": "Defaultwerte übernehmen"
+  },
+  "menu_info": {
+    "en": "Info",
+    "de": "Info"
+  },
+  "toolbar_filter_inserted_links": {
+    "en": "Filter inserted links",
+    "de": "Eingefügte Strecken filtern"
+  },
+  "toolbar_delete_inserted_links": {
+    "en": "Delete inserted links",
+    "de": "Eingefügte Strecken löschen"
+  },
+  "status_set_defaults": {
+    "en": "Set Default Configuration",
+    "de": "Default-Werte hergestellt"
+  },
+  "status_attribute_applied_reimport_reset": {
+    "en": "Selected parameters are imported, zones are imported, calculations are reset",
+    "de": "Parameterauswahl wurde übernommen, Bezirke sind neu importiert, Rechnungen wurden zurückgesetzt"
+  },
+  "status_calculation_performed": {
+    "en": "Calculation is executed",
+    "de": "Berechnung durchgeführt"
+  },
+  "status_data_imported": {
+    "en": "Data imported",
+    "de": "Daten importiert"
+  },
+  "status_results_deleted_may_reimport": {
+    "en": "Results deleted, re-import Results to visum if necessary",
+    "de": "Ergebnisse gelöscht, ggf Ergebnisse neu nach Visum importieren"
+  },
+  "status_net_exported_imported": {
+    "en": "Network file exported and imported into Visum",
+    "de": "Net-Datei exportiert und in Visum importiert"
+  },
+  "status_matrix_loaded_into_visum": {
+    "en": "Matrix Loaded to Visum",
+    "de": "Matrix in Visum geladen"
+  },
+  "status_combined_results_imported": {
+    "en": "The combined Results were imported into Visum",
+    "de": "die kombinierten Ergebnisse wurden in Visum importiert"
+  },
+  "setting_zone_attribute_centrality": {
+    "en": "Centrality",
+    "de": "Zentralität"
+  },
+  "setting_zone_attribute_origin": {
+    "en": "Origin filter (optional)",
+    "de": "Quellbezirk-Filter (optional)"
+  },
+  "setting_zone_attribute_destination": {
+    "en": "Destination filter (optional)",
+    "de": "Zielbezirk-Filter (optional)"
+  },
+  "setting_cfl": {
+    "en": "CFL",
+    "de": "VFS"
+  },
+  "setting_cfl_sub": {
+    "en": "Connectivity Function Level",
+    "de": "Verbindungsfunktionsstufe"
+  },
+  "setting_attribute_value_CFL_sub": {
+    "en": "Attribute value",
+    "de": "Attributwert"
+  },
+  "setting_exchange_function": {
+    "en": "Exchange Function",
+    "de": "Austauschfunktion"
+  },
+  "setting_exchange_function_sub": {
+    "en": "n-nearest neighbours",
+    "de": "n-nächste Nachbarn"
+  },
+  "setting_supply_function": {
+    "en": "Supply Function",
+    "de": "Versorgungsfunktion"
+  },
+  "setting_supply_function_sub": {
+    "en": "n supply centres",
+    "de": "n Versorgungszentren"
+  },
+  "setting_status_sub": {
+    "en": "",
+    "de": ""
+  },
+  "setting_import_to_visum": {
+    "en": "Both",
+    "de": "Beides"
+  },
+  "label_distance_calculation_function": {
+    "en": "Distance calculation: Euclidean",
+    "de": "Distanzberechnung: Euklidisch"
+  },
+  "error_no_calculator_instance": {
+    "en": "There is no calculator instance defined. Use Import Data first.",
+    "de": "Es existiert keine Berechnungsinstanz. Verwende Zuerst."
+  },
+  "cfl": {
+    "en": "CFL",
+    "de": "VFS"
+  },
+  "application": {
+    "en": "application",
+    "de": "Anwendung"
+  },
+  "foundations": {
+    "en": "Fundamentals for calculating direct-line networks based on connectivity function levels",
+    "de": "Grundlagen zur Ermittlung von Luftliniennetzen basierend auf Verbindungsfunktionsstufen"
+  },
+  "documentation_code": {
+    "en": "code documentation",
+    "de": "Dokumentation Code"
+  },
+  "connections": {
+    "en": "connections",
+    "de": "Verbindungen"
+  },
+  "setting_attribute_value_CFL": {
+    "en": "Centrality",
+    "de": "Zentralität"
+  },
+  "zone_attributes": {
+    "en": "Zone Attributes",
+    "de": "Bezirksattribute"
+  },
+  "cfl_vfs_settings": {
+    "en": "Calculation",
+    "de": "Berechnung"
+  },
+  "btn_calculate": {
+    "en": "Calculate",
+    "de": "Berechnen"
+  },
+  "export_to_visum_section": {
+    "en": "Export to Visum",
+    "de": "Nach Visum exportieren"
+  },
+  "setting_status": {
+    "en": "Status",
+    "de": "Status"
+  },
+  "status_not_calculated": {
+    "en": "Not Calculated",
+    "de": "Nicht berechnet"
+  },
+  "status_calculated": {
+    "en": "Calculated",
+    "de": "Berechnet"
+  },
+  "status_outdated": {
+    "en": "Outdated",
+    "de": "Veraltet"
+  },
+  "status_exported": {
+    "en": "Exported",
+    "de": "Exportiert"
+  },
+  "status_inactive": {
+    "en": "Inactive",
+    "de": "Inaktiv"
+  },
+  "btn_export_mtx": {
+    "en": "Matrices",
+    "de": "Matrizen"
+  },
+  "btn_export_net": {
+    "en": "Links",
+    "de": "Strecken"
+  },
+  "setting_overwrite_matrix": {
+    "en": "Overwrite existing matrix",
+    "de": "Bestehende Matrix überschreiben"
+  }
+}

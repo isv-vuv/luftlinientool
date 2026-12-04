@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['logtab_0',['LogTab',['../classdlnt___g_u_i_1_1_log_tab.html',1,'dlnt_GUI']]]
+  ['helppopup_0',['HelpPopUp',['../a00071.html',1,'dlnt_GUI']]]
 ];

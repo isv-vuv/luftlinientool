@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Anwendung - Luftlinientool2022</title>
+    <title>Application - Direct-Line Network Tool (DLNT)</title>
     <script type="text/javascript" async
       src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.0/es5/tex-mml-chtml.js">
     </script>
@@ -16,10 +16,13 @@
         h1, h2, h3 {
             color: #333;
         }
-        pre {
+        pre, code {
             background: #f4f4f4;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+        pre {
             padding: 10px;
-            border-radius: 5px;
             overflow-x: auto;
         }
         img {
@@ -44,73 +47,72 @@
     </style>
 </head>
 <body>
-    <h1>Direct-Line Network Tool (DLNT) </h1>
+    <h1>Direct-Line Network Tool (DLNT)</h1>
     <p>Calculation of direct-line networks based on traffic cells and their centrality according to the German guidelines for integrated network design (RIN).</p>
 
     <h2>Application</h2>
 
     <h3>Application using graphical user interface (GUI)</h3>
 
-    <p>Two possibilities</p>
+    <p>Two possibilities:</p>
     <ul>
         <li>No running Visum model:<br>
-        Start GUI from extern, running (execute <em>dlnt_GUI.py</em>)
+            Start GUI externally (execute <em>dlnt_GUI.py</em> and select a <code>.ver</code> file).
+        </li>
         <li>Running Visum model:<br>
-            <ul class="nested-list">
-                <li>Integrate execution of the GUI (<em>dlnt_GUI.py</em>) into the script menu</li>
-                <li>Start script via script menu<br>
-            </ul>
+            Open <strong>Scripts &rarr; Run script file</strong> in PTV Visum and select <em>dlnt_GUI.py</em>.
         </li>
     </ul>
 
     <h3>Command-based application</h3>
 
-    <p>The direct-line network tool can also be used without the GUI. For this, an instance of the class <strong>DirectLineNetworkCalculator</strong> must be initiated.
+    <p>The direct-line network tool can also be used without the GUI. For this, an instance of the class <strong>DirectLineNetworkCalculator</strong> must be instantiated.
         After that, the methods of the instance (Import, Calculation, Export) can be accessed.
-        An example can be found in <em>example_application_wo_gui.py</em>.</p>
+        An example can be found in <em>examples/example_application_wo_gui.py</em>.</p>
 
-    <h2> Required procedural steps </h2>
+    <h2>Required procedural steps</h2>
     <ol>
-        <li>Set parameters (which CFL, attribute values, etc.)</li>
-        <li>Initialize Direct Distance Calculator object
+        <li>Initialise the <code>DirectLineNetworkCalculator</code> instance:
             <ul>
-                <li>Code: Calling the constructor with a parameter assignment</li>
-                <li>GUI: Execute "Read data" in toolbar</li>
+                <li>Code: Call the constructor with the desired parameters.</li>
+                <li>GUI: Zone data is imported automatically from the active Visum model when the GUI opens.</li>
             </ul>
         </li>
-        <li>Calculate direct-line connections
+        <li>Select zone attributes and configure CFL parameters:
             <ul>
-                <li>Code: Call  <code>calculate_main</code> method</li>
-                <li>GUI: Execute 'Perform Calculation' in the toolbar</li>
+                <li>GUI: Select <strong>Centrality</strong> (and optionally <strong>Origin filter (optional)</strong> / <strong>Destination filter (optional)</strong>) under <strong>Zone Attributes</strong>, then activate levels and enter parameters under <strong>Calculation</strong> (<em>CFL</em>, <em>Centrality</em>, <em>Exchange Function</em>, <em>Supply Function</em>).</li>
             </ul>
         </li>
-        <li>Export results to modell in desired format
+        <li>Calculate direct-line connections:
             <ul>
-                <li>Code: Call of <code>export_matrix</code> or <code>export_net</code> methods</li>
-                <li>GUI: Use the corresponding buttons <em>Mtx</em> or <em>Net</em> of the column 'Export to Visum as'.<br>
-                Alternatively, the button <em>"Export to Visum all CFL: all links and matrices"</em> exports the combined results of all connectivity function levels.</li>
+                <li>Code: Call the <code>calculate_main</code> method.</li>
+                <li>GUI: Click <strong>Calculate</strong> below the calculation table.</li>
+            </ul>
+        </li>
+        <li>Export results to the model in the desired format:
+            <ul>
+                <li>Code: Call the <code>export_matrix</code> or <code>export_net</code> methods.</li>
+                <li>GUI: Under <strong>Export to Visum</strong>, click <strong>Matrices</strong> (with optional <strong>Overwrite existing matrix</strong>), <strong>Links</strong>, or <strong>Both</strong> to export both matrices and links for all active CFLs.</li>
             </ul>
         </li>
     </ol>
 
-    <h3>Notes:</h3>
-        <ul>
-            <li>In the GUI, current calculations are reset if one of the zone attribute selections is changed. A new instance of the DirectLineNetworkCalculator is created.</li>
-            <li>If zone values are changed in Visum, they are not automatically updated in the DirectLineNetworkCalculator instance.
-                Therefore, the procedure must be repeated from step 2.</li>
-            <li>Initial parameter values can be set in the GUI using the button "Default Values"</li>
-            <li>"Reset Calculation" deletes all already existing results</li>
-            <li>Step 3 uses the parameters currently entered in the GUI/set in the DirectLineNetworkCalculator instance.
-                Before calculating with new parameters, it is recommended to delete existing results ("Reset Calculation").</li>
-        </ul>
+    <h3>Notes</h3>
+    <ul>
+        <li>In the GUI, current calculations are reset if one of the selections under <strong>Zone Attributes</strong> is changed, and a new instance of <code>DirectLineNetworkCalculator</code> is created.</li>
+        <li>If zone values are changed directly in Visum, they are not automatically updated in the <code>DirectLineNetworkCalculator</code> instance. Re-apply a zone attribute (or restart the GUI) to re-import the data.</li>
+        <li>Initial parameter values can be restored in the GUI using <strong>Set Default Configuration</strong> in the <strong>Tools</strong> sidebar.</li>
+        <li><strong>Reset Calculation</strong> clears all previously calculated results in memory.</li>
+        <li>The <strong>Tools</strong> sidebar also provides the <strong>English / Deutsch</strong> language toggle, <strong>Info</strong>, <strong>Filter inserted links</strong>, and <strong>Delete inserted links</strong>.</li>
+    </ul>
 
     <h2>Requirement</h2>
 
-    <p>transport modell in PTV Visum including categorized zones:</p>
+    <p>Transport model in PTV Visum including categorised zones:</p>
     <ul>
-        <li>Attribute for centrality of traffic cells: the <strong> smaller </strong> the number, the greater the centrality of the zone
-            <div class="example-section">
-                <p>Example: Indication of centrality via the type number</p>
+        <li>Attribute for centrality of traffic cells: the <strong>smaller</strong> the number, the greater the centrality of the zone.
+            <div>
+                <p>Example: Indication of centrality via the type number (<code>TypeNo</code>)</p>
                 <ul>
                     <li>0 ... Metropolitan region</li>
                     <li>1 ... Higher-order centres</li>
@@ -126,5 +128,4 @@
         <li>(optional) Specification of an attribute defining which zone should be used as a destination {0=No, 1=Yes}</li>
     </ul>
 </body>
-
 </html>

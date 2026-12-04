@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['load_5ftranslations_0',['load_translations',['../classlanguage__management_1_1_translator.html#a19490c9995b91f30f3ef610f1db1692e',1,'language_management::Translator']]]
+  ['load_5ftranslations_0',['load_translations',['../a00079.html#a4c1d9830e84e56a28e10717b13a7275a',1,'localisation::language_management::Translator']]]
 ];

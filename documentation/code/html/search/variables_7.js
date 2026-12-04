@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['num_5fsuppliers_5fcfl_0',['num_suppliers_cfl',['../classcfl__directlinenetwork__tool_1_1_direct_line_network_calculator.html#a0824f4afe4b6ba8a4e72b6250032730a',1,'cfl_directlinenetwork_tool::DirectLineNetworkCalculator']]]
+  ['gridbagsizer1_0',['gridbagsizer1',['../a00063.html#a0c1d91138317b4e52c9cd2fe78a13e94',1,'dlnt_GUI::MainTab']]]
 ];

@@ -1,16 +1,21 @@
 var hierarchy =
 [
-    [ "cfl_directlinenetwork_tool.DirectLineNetworkCalculator", "classcfl__directlinenetwork__tool_1_1_direct_line_network_calculator.html", null ],
+    [ "dlnt_GUI._GridBoolProxy", "a00047.html", null ],
+    [ "dlnt_GUI._GridIntProxy", "a00051.html", null ],
+    [ "cfl_directlinenetwork_tool.DirectLineNetworkCalculator", "a00075.html", null ],
     [ "wx.Frame", null, [
-      [ "dlnt_GUI.DirectLineNetworkToolFrame", "classdlnt___g_u_i_1_1_direct_line_network_tool_frame.html", null ],
-      [ "dlnt_GUI.HelpPopUp", "classdlnt___g_u_i_1_1_help_pop_up.html", null ]
+      [ "dlnt_GUI.DirectLineNetworkToolFrame", "a00059.html", null ],
+      [ "dlnt_GUI.HelpPopUp", "a00071.html", null ]
     ] ],
-    [ "logging.Handler", null, [
-      [ "dlnt_GUI.WxTextCtrlHandler", "classdlnt___g_u_i_1_1_wx_text_ctrl_handler.html", null ]
+    [ "wx.grid.GridCellRenderer", null, [
+      [ "dlnt_GUI._CenteredBoolRenderer", "a00055.html", null ]
     ] ],
     [ "wx.Panel", null, [
-      [ "dlnt_GUI.LogTab", "classdlnt___g_u_i_1_1_log_tab.html", null ],
-      [ "dlnt_GUI.MainTab", "classdlnt___g_u_i_1_1_main_tab.html", null ]
+      [ "dlnt_GUI.MainTab", "a00063.html", null ],
+      [ "dlnt_GUI._FlatButton", "a00035.html", null ],
+      [ "dlnt_GUI._FlatProgressBar", "a00039.html", null ],
+      [ "dlnt_GUI._HelpTabButton", "a00067.html", null ],
+      [ "dlnt_GUI._SegmentedToggle", "a00043.html", null ]
     ] ],
-    [ "language_management.Translator", "classlanguage__management_1_1_translator.html", null ]
+    [ "localisation.language_management.Translator", "a00079.html", null ]
 ];

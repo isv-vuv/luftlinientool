@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['helppopup_0',['HelpPopUp',['../classdlnt___g_u_i_1_1_help_pop_up.html',1,'dlnt_GUI']]]
+  ['directlinenetworkcalculator_0',['DirectLineNetworkCalculator',['../a00075.html',1,'cfl_directlinenetwork_tool']]],
+  ['directlinenetworktoolframe_1',['DirectLineNetworkToolFrame',['../a00059.html',1,'dlnt_GUI']]]
 ];
