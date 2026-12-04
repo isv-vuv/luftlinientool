@@ -91,3 +91,21 @@ class Translator:
     # @return The currently selected language code.
     def get_selected_language(self):
         return self._selected_language
+
+
+## @brief Detects the active PTV Visum UI language and maps it to 'de' or 'en'.
+def detect_visum_language(visum, default: str = "en") -> str:
+    """Detect PTV Visum's UI language via GetCurrentLanguage() and map to 'de' or 'en'."""
+    if visum is None:
+        return default
+    try:
+        v_lang = str(visum.GetCurrentLanguage() or "").strip().upper()
+    except Exception:
+        return default
+    if not v_lang:
+        return default
+    if v_lang.startswith("DE") or "DEU" in v_lang or "GER" in v_lang:
+        return "de"
+    if v_lang.startswith("EN") or "ENG" in v_lang:
+        return "en"
+    return default

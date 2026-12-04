@@ -31,7 +31,7 @@ _SCRIPT_DIR = Path(__file__).resolve().parent
 if str(_SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPT_DIR))
 
-from localisation.language_management import Translator
+from localisation.language_management import Translator, detect_visum_language
 
 
 # ====== general, useful functions =====
@@ -217,8 +217,8 @@ class DirectLineNetworkCalculator:
 
         ## Translator instance for logging
         if translator is None:
-            # Create a default translator if none is provided
-            self.translator = Translator()
+            # Create a default translator matching Visum's UI language when available
+            self.translator = Translator(language=detect_visum_language(source, default="en"))
         else:
             self.translator = translator
 

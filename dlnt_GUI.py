@@ -31,7 +31,7 @@ import logging
 import warnings
 
 import cfl_directlinenetwork_tool as dlnt
-from localisation.language_management import Translator
+from localisation.language_management import Translator, detect_visum_language
 
 
 def _configure_file_logging(visum=None) -> Path:
@@ -592,6 +592,13 @@ class DirectLineNetworkToolFrame(wx.Frame):
 
         self.visum = Visum
         _configure_file_logging(self.visum)
+        visum_lang = detect_visum_language(self.visum, default=self.translator.get_selected_language())
+        self.translator.update_selected_language(visum_lang)
+        try:
+            raw_vlang = self.visum.GetCurrentLanguage()
+        except Exception:
+            raw_vlang = "unknown"
+        logging.info("GUI language set to '%s' (Visum: %s)", visum_lang, raw_vlang)
         self.list_attr = get_attr_zones(self.visum)
 
         self.attr_origin = None

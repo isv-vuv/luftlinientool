@@ -9,7 +9,7 @@ if str(_REPO_ROOT) not in sys.path:
 import wx
 import cfl_directlinenetwork_tool as dlnt
 import dlnt_GUI
-from localisation import Translator
+from localisation import Translator, detect_visum_language
 
 
 class _StubFrame(wx.Frame):
@@ -54,6 +54,27 @@ class TestProjectStructureAndImports(unittest.TestCase):
         self.assertEqual(translator.translate("name_tool_short"), "LLT")
         self.assertEqual(translator.translate("btn_export_net"), "Strecken")
         self.assertEqual(translator.translate("setting_import_to_visum"), "Beides")
+
+    def test_detect_visum_language(self):
+        """detect_visum_language maps Visum GetCurrentLanguage() strings to 'de'/'en' with fallback."""
+        class _VisumStub:
+            def __init__(self, lang):
+                self._lang = lang
+
+            def GetCurrentLanguage(self):
+                return self._lang
+
+        class _BrokenVisum:
+            def GetCurrentLanguage(self):
+                raise RuntimeError("COM failure")
+
+        for raw in ("DEU", "DE", "GER", "German", "de_DE"):
+            self.assertEqual(detect_visum_language(_VisumStub(raw)), "de")
+        for raw in ("ENG", "EN", "English", "en_US"):
+            self.assertEqual(detect_visum_language(_VisumStub(raw)), "en")
+        self.assertEqual(detect_visum_language(_VisumStub("FRA"), default="en"), "en")
+        self.assertEqual(detect_visum_language(None, default="en"), "en")
+        self.assertEqual(detect_visum_language(_BrokenVisum(), default="de"), "de")
 
     def test_core_module_imports_and_paths(self):
         """Core modules import cleanly and moved assets exist at their expected locations."""
