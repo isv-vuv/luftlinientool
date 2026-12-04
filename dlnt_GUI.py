@@ -21,8 +21,16 @@ from pathlib import Path
 
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
-if str(_SCRIPT_DIR) not in sys.path:
-    sys.path.insert(0, str(_SCRIPT_DIR))
+if str(_SCRIPT_DIR) in sys.path:
+    sys.path.remove(str(_SCRIPT_DIR))
+sys.path.insert(0, str(_SCRIPT_DIR))
+
+# PTV Visum keeps one embedded Python interpreter alive across script runs.
+# Clear cached local modules on direct script launch so updated files or runs
+# from another folder always load the modules next to this dlnt_GUI.py.
+if __name__ == "__main__":
+    for _mod_name in ("localisation.language_management", "localisation", "cfl_directlinenetwork_tool"):
+        sys.modules.pop(_mod_name, None)
 
 import wx
 import wx.grid
